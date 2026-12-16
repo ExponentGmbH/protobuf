@@ -779,10 +779,22 @@ void MessageGenerator::GenerateMergingMethods(io::Printer* printer) {
   printer->Print("}\n\n");
 
   WriteGeneratedCodeAttributes(printer);
+  if (MessageIsReference(*descriptor_)) {
+    printer->Print(
+      "[System.Obsolete(\"Please find some other way because this violates immutability.\")]\n");
+  }
   printer->Print("public void MergeFrom(pb::CodedInputStream input) {\n");
   printer->Print("#if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE\n");
   printer->Indent();
-  printer->Print("input.ReadRawMessage(this);\n");
+  if (MessageIsReference(*descriptor_)) {
+    printer->Print("input.ReadRawMessage(this);\n");
+  } else {
+    // Passing `this` would box a copy of the struct, and what was read would stay in that copy.
+    printer->Print(vars,
+                   "pb::IMessage boxed = this;\n"
+                   "input.ReadRawMessage(boxed);\n"
+                   "this = ($class_name$) boxed;\n");
+  }
   printer->Outdent();
   printer->Print("#else\n");
   printer->Indent();

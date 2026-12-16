@@ -404,9 +404,10 @@ namespace Google.Protobuf
         public T Parse<T>(TextReader jsonReader) where T : IMessage, new()
         {
             ProtoPreconditions.CheckNotNull(jsonReader, nameof(jsonReader));
-            T message = new T();
+            // Held as IMessage so that a struct is merged into this one box and not into a copy made for the call.
+            IMessage message = new T();
             Merge(message, jsonReader);
-            return message;
+            return (T) message;
         }
 
         /// <summary>
