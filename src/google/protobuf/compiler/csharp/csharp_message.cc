@@ -808,12 +808,17 @@ void MessageGenerator::GenerateMainParseLoop(io::Printer* printer,
   absl::flat_hash_map<absl::string_view, std::string> vars;
   vars["maybe_ref_input"] = use_parse_context ? "ref input" : "input";
 
+  for (int i = 0; i < fields_by_number().size(); i++) {
+    std::unique_ptr<FieldGeneratorBase> generator(
+        CreateFieldGeneratorInternal(fields_by_number()[i]));
+    generator->GenerateParseLoopPrologue(printer);
+  }
   printer->Emit(R"csharp(
     uint tag;
     while ((tag = input.ReadTag()) != 0) {
     if ((tag & 7) == 4) {
       // Abort on any end group tag.
-      return;
+      break;
     }
     switch(tag) {
   )csharp");
@@ -834,8 +839,11 @@ void MessageGenerator::GenerateMainParseLoop(io::Printer* printer,
         "  break;\n");
     }
   } else {
-      printer->Print(vars,
+      // The value is still on the wire: left there, its bytes would be read as the next tag. An end-group tag never
+      // reaches this arm, the loop above leaves on it, and SkipLastField consumes an unknown group through its end.
+      printer->Print(
         "default:\n"
+        "  input.SkipLastField();\n"
         "  break;\n");
   }
   for (int i = 0; i < fields_by_number().size(); i++) {
@@ -868,6 +876,11 @@ void MessageGenerator::GenerateMainParseLoop(io::Printer* printer,
   printer->Print("}\n");  // switch
   printer->Outdent();
   printer->Print("}\n");  // while
+  for (int i = 0; i < fields_by_number().size(); i++) {
+    std::unique_ptr<FieldGeneratorBase> generator(
+        CreateFieldGeneratorInternal(fields_by_number()[i]));
+    generator->GenerateParseLoopEpilogue(printer);
+  }
 }
 
 // it's a waste of space to track presence for all values, so we only track them

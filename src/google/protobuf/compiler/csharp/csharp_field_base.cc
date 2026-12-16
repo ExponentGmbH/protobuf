@@ -206,6 +206,14 @@ void FieldGeneratorBase::GenerateFreezingCode(io::Printer* printer) {
   // special handling for freezing, so default to not generating any code.
 }
 
+void FieldGeneratorBase::GenerateParseLoopPrologue(io::Printer* printer) {
+  // No-op: most fields keep nothing between their occurrences on the wire.
+}
+
+void FieldGeneratorBase::GenerateParseLoopEpilogue(io::Printer* printer) {
+  // No-op: most fields keep nothing between their occurrences on the wire.
+}
+
 void FieldGeneratorBase::GenerateCodecCode(io::Printer* printer) {
     // No-op: expect this to be overridden by appropriate types.
     // Could fail if we get called here though...

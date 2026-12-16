@@ -43,6 +43,9 @@ class FieldGeneratorBase : public SourceGeneratorBase {
   virtual void GenerateMergingCode(io::Printer* printer) = 0;
   virtual void GenerateParsingCode(io::Printer* printer) = 0;
   virtual void GenerateParsingCode(io::Printer* printer, bool use_parse_context);
+  // Emitted once before and once after a message's parse loop, for fields whose occurrences on the wire share state.
+  virtual void GenerateParseLoopPrologue(io::Printer* printer);
+  virtual void GenerateParseLoopEpilogue(io::Printer* printer);
   virtual void GenerateSerializationCode(io::Printer* printer) = 0;
   virtual void GenerateSerializationCode(io::Printer* printer, bool use_write_context);
   virtual void GenerateSerializedSizeCode(io::Printer* printer) = 0;
