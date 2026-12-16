@@ -149,7 +149,7 @@ void MessageFieldGenerator::GenerateParsingCode(io::Printer* printer) {
       variables_,
       "if (!($has_property_check$)) {\n"
       "  $property_name_existing$ = new $type_name$();\n"
-      "}\n");
+      "} else { $property_name_existing$ = new $type_name$($property_name_existing$); }\n");
   }
   if (MessageFieldIsValueType(*descriptor_)) {
     if (descriptor_->type() == FieldDescriptor::Type::TYPE_MESSAGE) {
