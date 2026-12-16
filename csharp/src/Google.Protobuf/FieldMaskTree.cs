@@ -291,6 +291,11 @@ namespace Google.Protobuf
 
                     var sourceField = (IList)field.Accessor.GetValue(source);
                     var destinationField = (IList)field.Accessor.GetValue(destination);
+                    if (destinationField.IsReadOnly)
+                    {
+                        field.Accessor.SetValue(destination, ImmutableFieldCollections.Append(current: destinationField, items: sourceField));
+                        continue;
+                    }
                     foreach (var element in sourceField)
                     {
                         destinationField.Add(element);

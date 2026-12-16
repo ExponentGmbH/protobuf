@@ -233,9 +233,11 @@ void MessageGenerator::Generate(io::Printer* printer) {
     vars["name"] = UnderscoresToCamelCase(oneof->name(), false);
     vars["property_name"] = UnderscoresToCamelCase(oneof->name(), true);
     vars["original_name"] = oneof->name();
+    if (MessageIsReference(*descriptor_)) {
+      printer->Print(vars, "private object? $name$_;\n");
+    }
     printer->Print(
       vars,
-      "private object? $name$_;\n"
       "/// <summary>Enum of possible cases for the \"$original_name$\" oneof.</summary>\n"
       "public enum $property_name$OneofCase {\n");
     printer->Indent();
@@ -250,20 +252,40 @@ void MessageGenerator::Generate(io::Printer* printer) {
     printer->Print("}\n");
     // TODO: Should we put the oneof .proto comments here?
     // It's unclear exactly where they should go.
-    printer->Print(vars,
-                   "private $property_name$OneofCase $name$Case_ = "
-                   "$property_name$OneofCase.None;\n");
+    if (MessageIsReference(*descriptor_)) {
+      printer->Print(vars,
+                     "private $property_name$OneofCase $name$Case_ = "
+                     "$property_name$OneofCase.None;\n");
+    } else {
+      // No initializer: struct field initializers need C# 10 and None is the zero value anyway.
+      printer->Print(vars, "private $property_name$OneofCase $name$Case_;\n");
+    }
     WriteGeneratedCodeAttributes(printer);
     printer->Print(vars,
                    "public $property_name$OneofCase $property_name$Case {\n"
                    "  get { return $name$Case_; }\n"
                    "}\n\n");
     WriteGeneratedCodeAttributes(printer);
-    printer->Print(vars,
-                   "public void Clear$property_name$() {\n"
-                   "  $name$Case_ = $property_name$OneofCase.None;\n"
-                   "  $name$_ = null;\n"
-                   "}\n\n");
+    if (MessageIsReference(*descriptor_)) {
+      // Private because clearing mutates an immutable record. OneofDescriptor finds it through reflection.
+      printer->Print(vars,
+                     "private void Clear$property_name$() {\n"
+                     "  $name$Case_ = $property_name$OneofCase.None;\n"
+                     "  $name$_ = null;\n"
+                     "}\n\n");
+    } else {
+      printer->Print(vars,
+                     "public void Clear$property_name$() {\n"
+                     "  $name$Case_ = $property_name$OneofCase.None;\n");
+      printer->Indent();
+      for (int j = 0; j < oneof->field_count(); j++) {
+        std::unique_ptr<FieldGeneratorBase> generator(
+            CreateFieldGeneratorInternal(oneof->field(j)));
+        generator->GenerateStructConstructorCode(printer);
+      }
+      printer->Outdent();
+      printer->Print("}\n\n");
+    }
   }
 
   // Standard methods
@@ -389,6 +411,12 @@ void MessageGenerator::GenerateCloningCode(io::Printer* printer) {
         // use ints instead of bytes since bytes lack bitwise operators, saving casts
         printer->Print("_hasBits$i$ = default;\n", "i", absl::StrCat(i));
       }
+      if (MessageIncludesUndefinedFields(*descriptor_)) {
+        printer->Print("_unknownFields = default;\n");
+      }
+      if (has_extension_ranges_) {
+        printer->Print("_extensions = default;\n");
+      }
       // For structs all fields need to be assigned before other code from constructor is called.
       for (int i = 0; i < descriptor_->field_count(); i++) {
         const FieldDescriptor* field = descriptor_->field(i);
@@ -403,10 +431,12 @@ void MessageGenerator::GenerateCloningCode(io::Printer* printer) {
         vars["name"] = UnderscoresToCamelCase(oneof->name(), false);
         vars["property_name"] = UnderscoresToCamelCase(oneof->name(), true);
         vars["original_name"] = oneof->name();
-        printer->Print(
-          vars,
-          "$name$_ = default;\n"
-          "$name$Case_ = default;\n");
+        printer->Print(vars, "$name$Case_ = default;\n");
+        for (int j = 0; j < oneof->field_count(); j++) {
+          std::unique_ptr<FieldGeneratorBase> generator(
+              CreateFieldGeneratorInternal(oneof->field(j)));
+          generator->GenerateStructConstructorCode(printer);
+        }
       }
       printer->Outdent();
     }
