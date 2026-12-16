@@ -65,6 +65,8 @@ class FieldGeneratorBase : public SourceGeneratorBase {
   void AddPublicMemberAttributes(io::Printer* printer);
   void SetCommonOneofFieldVariables(
       absl::flat_hash_map<absl::string_view, std::string>* variables);
+  // Emits the members every oneof case shares; call after SetCommonOneofFieldVariables.
+  void GenerateOneofCaseMembers(io::Printer* printer);
 
   std::string oneof_property_name();
   std::string oneof_case_name(); 
